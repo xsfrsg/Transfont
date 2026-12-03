@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use TransFont, please cite the paper."
+title: "TransFont: Learning Transparent Typography from a Single Example with Controllable Boundary Stylization"
+authors:
+  - family-names: Luo
+    given-names: Wuyang
+  - family-names: Qu
+    given-names: Yiwei
+  - family-names: Yang
+    given-names: Su
+url: https://openreview.net/forum?id=cZcV7ypD4V
+preferred-citation:
+  type: conference-paper
+  title: "TransFont: Learning Transparent Typography from a Single Example with Controllable Boundary Stylization"
+  authors:
+    - family-names: Luo
+      given-names: Wuyang
+    - family-names: Qu
+      given-names: Yiwei
+    - family-names: Yang
+      given-names: Su
+  collection-title: "AAAI Conference on Artificial Intelligence"
+  year: 2027
+  url: https://openreview.net/forum?id=cZcV7ypD4V

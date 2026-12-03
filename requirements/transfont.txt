@@ -1,0 +1,17 @@
+accelerate==1.14.0
+diffusers==0.39.0
+transformers==5.14.1
+peft==0.20.0
+torch
+torchvision
+numpy
+pillow
+opencv-python
+scipy
+safetensors
+open_clip_torch
+
+gradio==6.22.0
+datasets
+huggingface_hub
+tqdm

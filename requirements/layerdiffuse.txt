@@ -1,0 +1,14 @@
+accelerate==1.5.2
+diffusers==0.32.2
+numpy
+Pillow==11.1.0
+safetensors==0.5.3
+tqdm
+transformers==4.50.3
+protobuf
+sentencepiece
+peft
+torch
+torchvision
+opencv-python
+scipy
