@@ -1,25 +1,9 @@
-<div align="center">
+# TransFont
 
-<h1>TransFont</h1>
-<h3>Learning Transparent Typography from a Single Example with Controllable Boundary Stylization</h3>
+**Learning Transparent Typography from a Single Example with Controllable Boundary Stylization**  
+Wuyang Luo · Yiwei Qu · Su Yang · AAAI 2027
 
-Wuyang Luo<sup>1,2,*</sup>, Yiwei Qu<sup>1</sup>, Su Yang<sup>3</sup>
-
-<sup>1</sup> Dalian University of Technology<br>
-<sup>2</sup> State Key Laboratory of Integrated Services Networks, Xidian University<br>
-<sup>3</sup> Shanghai Key Laboratory of Intelligent Information Processing, Fudan University<br>
-<sup>*</sup> Corresponding author
-
-<strong>AAAI 2027</strong>
-
-[![Paper](https://img.shields.io/badge/Paper-OpenReview-red)](https://openreview.net/forum?id=cZcV7ypD4V)
-[![Project Page](https://img.shields.io/badge/Project-Page-green)](https://transfont.github.io/)
-
-</div>
-
-## Overview
-
-![TransFont examples of transparent typography and boundary stylization](assets/teaser.jpg)
+[Paper and review record](https://openreview.net/forum?id=cZcV7ypD4V) · [Flame example](examples/README.md) · [Model weights](docs/MODELS.md)
 
 TransFont generates transparent glyphs from an RGBA material exemplar and a target glyph mask. The Data Engine makes pseudo-glyph training samples from a single exemplar. A FLUX.2 Klein LoRA generates RGB and alpha together in a side-by-side canvas, which is split into a transparent PNG after decoding. For materials with adjustable boundaries, Boundary Stylization Guidance (BSG) can reshape the glyph mask before RGBA generation.
 
