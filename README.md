@@ -75,7 +75,9 @@ python infer.py full --reference examples/references/flame.png --bsg-reference p
 
 The intermediate masks are in `outputs/flame_bsg/bsg/composite_cfg/` and the transparent glyphs are in `outputs/flame_bsg/rgba_stage/rgba_png/`. Use `infer.py bsg` to generate masks alone. Strengths below 1 use prompt-embedding interpolation. Strengths above 1 use the pipeline's classifier-free guidance.
 
-![Examples of adjustable boundary stylization](assets/bsg.jpg)
+![Two input glyphs and their BSG masks at four paper strengths](assets/bsg.jpg)
+
+The figure shows matched glyph masks from the paper at four boundary stylization strengths (δ). Each row uses the same input glyph.
 
 ## Training
 
