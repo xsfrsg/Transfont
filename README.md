@@ -3,7 +3,7 @@
 **Learning Transparent Typography from a Single Example with Controllable Boundary Stylization**  
 Wuyang Luo · Yiwei Qu · Su Yang · AAAI 2027
 
-[Paper and review record](https://openreview.net/forum?id=cZcV7ypD4V) · [Flame example](examples/README.md) · [Model weights](docs/MODELS.md)
+[Project Page](https://transfont.github.io/) · [Paper and review record](https://openreview.net/forum?id=cZcV7ypD4V) · [Flame example](examples/README.md) · [Model weights](docs/MODELS.md)
 
 TransFont generates transparent glyphs from an RGBA material exemplar and a glyph mask. The model generates appearance and opacity in a shared RGB canvas. Boundary Stylization Guidance (BSG) can adapt the input glyph boundary for materials with adjustable stylization.
 
