@@ -1,1 +1,11 @@
--r requirements/transfont.txt
+# Install a matching CUDA build of torch and torchvision first.
+accelerate>=1.14,<2
+diffusers>=0.38,<0.40
+transformers>=5.12,<6
+peft>=0.19,<0.21
+huggingface_hub>=1.20,<2
+safetensors
+numpy
+Pillow
+opencv-python
+tqdm

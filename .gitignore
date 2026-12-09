@@ -18,3 +18,4 @@ checkpoints/
 *.npz
 *.log
 /data/
+/weight/
