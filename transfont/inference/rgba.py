@@ -1,23 +1,19 @@
 """Batch RGBA inference with the official Diffusers pipeline.
 
-Run: python -m transfont.rgba.infer --help
+Run: python -m transfont.inference.rgba --help
 """
 
 import argparse
 import json
-import random
-from contextlib import nullcontext
 from pathlib import Path
 
 import torch
 
-from ..shared.joint_canvas import unpack_joint_canvas
-from ..shared.inference_utils import (
+from ..canvas import unpack_joint_canvas
+from .pipeline import (
     add_inference_arguments,
-    choose_device,
-    choose_dtype,
-    list_masks,
-    load_inference_pipeline,
+    select_masks,
+    setup_pipeline,
     load_prompt,
     prepare_glyph_mask,
     prepare_reference,
@@ -26,7 +22,7 @@ from ..shared.inference_utils import (
     resolve_inference_weights,
 )
 
-from .prompts import DEFAULT_PROMPT
+from ..prompts import DEFAULT_PROMPT
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -46,27 +42,20 @@ def main(argv=None) -> None:
     args = parse_args(argv)
     base_dir = Path.cwd()
     checkpoint_dir = args.checkpoint_dir
-    mask_dir = resolve_path(args.mask_dir, base_dir)
-    mask_path = resolve_path(args.mask_path, base_dir)
     ref_path = resolve_path(args.ref_path, base_dir)
     output_dir = resolve_path(args.output_dir, base_dir)
     if ref_path is None or output_dir is None:
         raise ValueError("ref_path and output_dir are required.")
 
-    mask_keys = [part.strip() for part in args.mask_keys.split(",") if part.strip()] if args.mask_keys else None
-    masks = list_masks(mask_dir, mask_path, mask_keys, args.limit)
+    masks, source, mask_keys = select_masks(args, base_dir)
     prompt = load_prompt(args, base_dir)
-    device = choose_device(args.device)
-    dtype = choose_dtype(args.dtype, device)
 
-    print(f"[info] Device: {device}, dtype: {dtype}")
     print(f"[info] Checkpoint: {checkpoint_dir}")
     print(f"[info] Reference: {ref_path}")
     print(f"[info] Selected masks: {len(masks)}")
-    base_seed = args.seed if args.seed >= 0 else random.SystemRandom().randint(0, 2**31 - 1)
     print(f"[info] Prompt: {prompt}")
+    pipe, device, base_seed, autocast_ctx = setup_pipeline(args)
     print(f"[info] Base seed: {base_seed}, seed stride: {args.seed_stride}")
-    pipe = load_inference_pipeline(args, device, dtype)
     ref_img, ref_rgba = prepare_reference(ref_path, args.resolution, quad_view=True)
 
     rgba_dir = output_dir / "rgba_png"
@@ -81,9 +70,6 @@ def main(argv=None) -> None:
         ref_img.save(input_dir / "ref_black_composite.png")
         if ref_rgba is not None:
             ref_rgba.save(input_dir / "ref_rgba_source.png")
-
-    use_autocast = device.type == "cuda" and dtype in (torch.float16, torch.bfloat16)
-    autocast_ctx = torch.autocast(device_type=device.type, dtype=dtype) if use_autocast else nullcontext()
 
     for idx, mask in enumerate(masks):
         sample_seed = base_seed + idx * args.seed_stride
@@ -115,8 +101,7 @@ def main(argv=None) -> None:
         "lora_weight_name": args.lora_weight_name,
         "lora_adapter_name": args.lora_adapter_name,
         "lora_scale": args.lora_scale,
-        "mask_dir": str(mask_dir) if mask_dir else None,
-        "mask_path": str(mask_path) if mask_path else None,
+        **source,
         "mask_keys": mask_keys,
         "ref_path": str(ref_path),
         "prompt": prompt,

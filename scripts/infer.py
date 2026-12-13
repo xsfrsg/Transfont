@@ -2,11 +2,15 @@
 
 import argparse
 import math
+import sys
 from pathlib import Path
 
-from transfont.bsg.prompts import BSG_PROMPTS
-from transfont.cli import advanced_options
-from transfont.shared.paths import DATA, OUTPUTS, check_empty_output, lora_path, model_path, size_arg
+# Allow direct execution from a source checkout.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from transfont.prompts import BSG_PROMPTS
+from transfont.config import advanced_options, DATA, OUTPUTS, check_empty_output, lora_path, model_path, size_arg
 
 
 def reference_path(parser, value, task):
@@ -67,7 +71,7 @@ def main(argv=None):
               "--device", args.device, "--dtype", args.dtype]
     mask_flags = ["--mask_path", str(args.mask.resolve())] if args.mask else ["--mask_dir", str(args.mask_dir.resolve())]
     if use_bsg:
-        from transfont.bsg.infer import main as run_bsg
+        from transfont.inference.bsg import main as run_bsg
         bsg_out = out / "bsg" if args.task == "full" else out
         noedit, edit = BSG_PROMPTS[args.bsg_material or "flame"]
         prompts = [
@@ -86,7 +90,7 @@ def main(argv=None):
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
     if use_rgba:
-        from transfont.rgba.infer import main as run_rgba
+        from transfont.inference.rgba import main as run_rgba
         rgba_out = out / "rgba_stage" if args.task == "full" else out
         prompt = ["--prompt", args.prompt] if args.prompt is not None else []
         run_rgba(common + mask_flags + prompt + ["--ref_path", str(rgba_ref),

@@ -4,9 +4,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from transfont.bsg.prompts import BSG_PROMPTS
-from transfont.cli import advanced_options
-from transfont.shared.paths import DATA, OUTPUTS, LORA_NAME, check_empty_output, model_path, size_arg
+# Allow direct execution from a source checkout.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from transfont.training.options import BSG_DEFAULTS, LORA_DEFAULTS, RGBA_DEFAULTS, parse_args
+from transfont.prompts import BSG_PROMPTS
+from transfont.config import advanced_options, DATA, OUTPUTS, LORA_NAME, check_empty_output, model_path, size_arg
 
 
 def main(argv=None):
@@ -30,20 +34,24 @@ def main(argv=None):
     parser.add_argument("--resume", help="Checkpoint folder name or 'latest'.")
     args = parser.parse_args(launcher_args)
     extra = argv[separator + 1:]
-    if args.task == "bsg":
-        from transfont.bsg.train import main as train
-        if args.bsg_material:
-            extra = ["--instance_prompt", BSG_PROMPTS[args.bsg_material][1], *extra]
-    else:
-        if args.bsg_material:
+    if args.bsg_material:
+        if args.task != "bsg":
             parser.error("--bsg-material requires the bsg task.")
-        from transfont.rgba.train import main as train
+        extra = ["--instance_prompt", BSG_PROMPTS[args.bsg_material][1], *extra]
+    defaults = BSG_DEFAULTS if args.task == "bsg" else RGBA_DEFAULTS
+
+    def train(flags):
+        options = parse_args(flags, description=f"Train the {args.task.upper()} LoRA.",
+                             defaults={**LORA_DEFAULTS, **defaults})
+        from transfont.training.trainer import main as run_training
+        run_training(options)
+
     if any(flag in extra for flag in ("-h", "--help", "--help-all")):
         return train(extra)
     dataset = (args.dataset or DATA / args.task).resolve()
     output = (args.output or OUTPUTS / f"{args.task}_train").resolve()
     if not any((dataset / "ref").glob("*.png")):
-        parser.error(f"No reference PNG in {dataset / 'ref'}; run python -m transfont.prepare_data first.")
+        parser.error(f"No reference PNG in {dataset / 'ref'}; run python scripts/prepare_data.py first.")
     groups = ("noedit", "edit") if args.task == "bsg" else (".",)
     for group in groups:
         if not any((dataset / group / "rgba").glob("*.png")):

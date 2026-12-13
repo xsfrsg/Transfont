@@ -1,23 +1,84 @@
+"""Training validation and preview sheets."""
+
+import logging
 import os
 from contextlib import nullcontext
 from pathlib import Path
+
 import torch
-from PIL import Image
 from diffusers.training_utils import free_memory
-import logging
+from PIL import Image
+
+from ..canvas import make_ref_quad_view, unpack_joint_canvas
+
 logger = logging.getLogger(__name__)
-from .joint_canvas import unpack_joint_canvas
-
-from .reference_guide import make_ref_quad_view
-from .previews import make_preview_row, save_contact_sheet
 
 
-def patchify_latents(latents):
-    B, C, H, W = latents.shape
-    latents = latents.view(B, C, H // 2, 2, W // 2, 2)
-    latents = latents.permute(0, 2, 4, 1, 3, 5)
-    latents = latents.reshape(B, (H // 2) * (W // 2), C * 4)
-    return latents
+def resize_for_sheet(image: Image.Image, tile_size: int, nearest: bool = False) -> Image.Image:
+    resample = Image.Resampling.NEAREST if nearest else Image.Resampling.LANCZOS
+    return image.resize((tile_size, tile_size), resample)
+
+
+def checkerboard(size: tuple[int, int], block: int = 16) -> Image.Image:
+    width, height = size
+    board = Image.new("RGB", size, (210, 210, 210))
+    light = Image.new("RGB", (block, block), (245, 245, 245))
+    dark = Image.new("RGB", (block, block), (190, 190, 190))
+    for y in range(0, height, block):
+        for x in range(0, width, block):
+            board.paste(light if ((x // block + y // block) % 2 == 0) else dark, (x, y))
+    return board
+
+
+def rgba_on_checkerboard(rgba_image: Image.Image) -> Image.Image:
+    rgba = rgba_image.convert("RGBA")
+    bg = checkerboard(rgba.size).convert("RGBA")
+    return Image.alpha_composite(bg, rgba).convert("RGB")
+
+
+def rgba_over_mask(rgba_image: Image.Image, mask_image: Image.Image) -> Image.Image:
+    rgba = rgba_image.convert("RGBA")
+    mask_l = mask_image.convert("L").resize(rgba.size, Image.Resampling.NEAREST)
+    base = Image.new("RGBA", rgba.size, (16, 16, 16, 255))
+    mask_tint = Image.new("RGBA", rgba.size, (255, 48, 48, 150))
+    base = Image.composite(mask_tint, base, mask_l)
+    return Image.alpha_composite(base, rgba).convert("RGB")
+
+
+def make_preview_row(
+    rgb_image: Image.Image,
+    alpha_image: Image.Image,
+    rgba_image: Image.Image,
+    mask_image: Image.Image,
+    tile_size: int = 256,
+) -> Image.Image:
+    tiles = (
+        resize_for_sheet(rgb_image.convert("RGB"), tile_size),
+        resize_for_sheet(alpha_image.convert("L"), tile_size).convert("RGB"),
+        resize_for_sheet(rgba_on_checkerboard(rgba_image), tile_size),
+        resize_for_sheet(mask_image.convert("L"), tile_size, nearest=True).convert("RGB"),
+        resize_for_sheet(rgba_over_mask(rgba_image, mask_image), tile_size),
+    )
+    row = Image.new("RGB", (tile_size * len(tiles), tile_size), (0, 0, 0))
+    for idx, tile in enumerate(tiles):
+        row.paste(tile, (idx * tile_size, 0))
+    return row
+
+
+def save_contact_sheet(rows: list[Image.Image], path: Path, max_pixels: int = 25_000_000) -> bool:
+    if not rows:
+        return False
+    width = max(row.width for row in rows)
+    height = sum(row.height for row in rows)
+    if width * height > max_pixels:
+        return False
+    sheet = Image.new("RGB", (width, height), (0, 0, 0))
+    y = 0
+    for row in rows:
+        sheet.paste(row, (0, y))
+        y += row.height
+    sheet.save(path)
+    return True
 
 
 def _resolve_validation_ref_path(args, val_root, ref_name):
@@ -43,21 +104,6 @@ def _resolve_validation_ref_path(args, val_root, ref_name):
             return path
     return candidates[0] if candidates else ""
 
-def unpatchify_latents(latents, H, W):
-    B, L, C4 = latents.shape
-    C = C4 // 4
-    latents = latents.reshape(B, H // 2, W // 2, C, 2, 2)
-    latents = latents.permute(0, 3, 1, 4, 2, 5)
-    latents = latents.reshape(B, C, H, W)
-    return latents
-
-def prepare_latent_ids(batch_size, h, w, device, time_idx=0):
-    t = torch.tensor([time_idx], device=device)
-    h_idx = torch.arange(h, device=device)
-    w_idx = torch.arange(w, device=device)
-    l = torch.arange(1, device=device)
-    latent_ids = torch.cartesian_prod(t, h_idx, w_idx, l)
-    return latent_ids.unsqueeze(0).expand(batch_size, -1, -1)
 
 def log_validation(
     pipeline,
@@ -176,13 +222,3 @@ def log_validation(
     del pipeline
     free_memory()
     return []
-
-def module_filter_fn(mod: torch.nn.Module, fqn: str):
-    # don't convert the output module
-    if fqn == "proj_out":
-        return False
-    # don't convert linear modules with weight dimensions not divisible by 16
-    if isinstance(mod, torch.nn.Linear):
-        if mod.in_features % 16 != 0 or mod.out_features % 16 != 0:
-            return False
-    return True

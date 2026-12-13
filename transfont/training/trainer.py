@@ -83,13 +83,7 @@ from diffusers.utils.import_utils import is_torch_npu_available
 from diffusers.utils.torch_utils import is_compiled_module
 
 
-from .training_utils import (
-    patchify_latents,
-    unpatchify_latents,
-    prepare_latent_ids,
-    log_validation,
-    module_filter_fn
-)
+from .validation import log_validation
 
 if getattr(torch, "distributed", None) is not None:
     import torch.distributed as dist
@@ -101,6 +95,42 @@ if is_wandb_available():
 check_min_version("0.38.0.dev0")
 
 logger = get_logger(__name__)
+
+
+def patchify_latents(latents):
+    B, C, H, W = latents.shape
+    latents = latents.view(B, C, H // 2, 2, W // 2, 2)
+    latents = latents.permute(0, 2, 4, 1, 3, 5)
+    latents = latents.reshape(B, (H // 2) * (W // 2), C * 4)
+    return latents
+
+
+def unpatchify_latents(latents, H, W):
+    B, L, C4 = latents.shape
+    C = C4 // 4
+    latents = latents.reshape(B, H // 2, W // 2, C, 2, 2)
+    latents = latents.permute(0, 3, 1, 4, 2, 5)
+    latents = latents.reshape(B, C, H, W)
+    return latents
+
+def prepare_latent_ids(batch_size, h, w, device, time_idx=0):
+    t = torch.tensor([time_idx], device=device)
+    h_idx = torch.arange(h, device=device)
+    w_idx = torch.arange(w, device=device)
+    l = torch.arange(1, device=device)
+    latent_ids = torch.cartesian_prod(t, h_idx, w_idx, l)
+    return latent_ids.unsqueeze(0).expand(batch_size, -1, -1)
+
+
+def module_filter_fn(mod: torch.nn.Module, fqn: str):
+    # don't convert the output module
+    if fqn == "proj_out":
+        return False
+    # don't convert linear modules with weight dimensions not divisible by 16
+    if isinstance(mod, torch.nn.Linear):
+        if mod.in_features % 16 != 0 or mod.out_features % 16 != 0:
+            return False
+    return True
 
 
 def stroke_edge_band(mask: torch.Tensor, kernel_size: int = 17) -> torch.Tensor:

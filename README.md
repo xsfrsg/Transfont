@@ -52,7 +52,7 @@ hf download Xsfrsg/Transfont rgba/flame/pytorch_lora_weights.safetensors bsg/fla
 | <img src="style/Flame/flame_000001.png" width="150" alt="Flame"> | <img src="examples/masks/000001.png" width="150" alt="Glyph mask"> | <img src="examples/results/flame.png" width="150" alt="Flame glyph"> |
 
 ```bash
-python -m transfont.infer rgba --lora weight/rgba/flame \
+python scripts/infer.py rgba --lora weight/rgba/flame \
   --reference style/Flame/flame_000001.png --mask examples/masks/000001.png \
   --steps 8 --output outputs/flame
 ```
@@ -62,7 +62,7 @@ Read the transparent PNG from `outputs/flame/rgba_png/`. Use `--mask-dir` to pro
 ### Stylize the boundary first
 
 ```bash
-python -m transfont.infer full --lora weight/rgba/flame --bsg-lora weight/bsg/flame \
+python scripts/infer.py full --lora weight/rgba/flame --bsg-lora weight/bsg/flame \
   --reference style/Flame/flame_000001.png --bsg-reference style/Flame/flame_000001_mask.png \
   --mask examples/masks/000001.png --bsg-strength 0.65 --steps 8 --output outputs/flame_bsg
 ```
@@ -85,15 +85,15 @@ Browse [reference images and matching LoRAs](style/). Set `--bsg-material` to `f
 Build material patches from one RGBA image. Training combines the patches into pseudo-glyphs. For tape, use `--strategy tape --source style/Tape` in place of the Flame source.
 
 ```bash
-python -m transfont.prepare_data rgba --source style/Flame/flame_000001.png --count 128
-python -m transfont.train rgba --steps 4000
+python scripts/prepare_data.py rgba --source style/Flame/flame_000001.png --count 128
+python scripts/train.py rgba --steps 4000
 ```
 
 For BSG, supply aligned clean and stylized masks of the same shape.
 
 ```bash
-python -m transfont.prepare_data bsg --clean-mask path/to/clean.png --styled-mask path/to/styled.png
-python -m transfont.train bsg --bsg-material flame --steps 1000
+python scripts/prepare_data.py bsg --clean-mask path/to/clean.png --styled-mask path/to/styled.png
+python scripts/train.py bsg --bsg-material flame --steps 1000
 ```
 
 Default datasets go to `data/rgba/` and `data/bsg/`. Trained adapters go to `outputs/rgba_train/` and `outputs/bsg_train/`. Use a fresh output directory for each run or resume training with `--resume latest`.
@@ -105,11 +105,13 @@ Default datasets go to `data/rgba/` and `data/bsg/`. Trained adapters go to `out
 
 | Entry point | Implementation |
 | --- | --- |
-| [Prepare data](transfont/prepare_data.py) | [Swirl and Tape](transfont/data_engine/rgba/build_dataset.py) · [Paired masks](transfont/data_engine/bsg/build_dataset.py) |
-| [Train](transfont/train.py) | [Dataset](transfont/shared/dataset.py) · [Shared LoRA trainer](transfont/shared/trainer.py) |
-| [Infer](transfont/infer.py) | [RGBA](transfont/rgba/infer.py) · [BSG](transfont/bsg/infer.py) · [Minimal Diffusers example](transfont/rgba/minimal_inference.py) |
+| [Prepare data](scripts/prepare_data.py) | [Swirl and Tape](transfont/data_engine/rgba.py) · [Paired masks](transfont/data_engine/bsg.py) |
+| [Train](scripts/train.py) | [Dataset](transfont/training/dataset.py) · [Shared LoRA trainer](transfont/training/trainer.py) |
+| [Infer](scripts/infer.py) | [RGBA](transfont/inference/rgba.py) · [BSG](transfont/inference/bsg.py) · [Minimal Diffusers example](transfont/inference/minimal_inference.py) |
 
-The three launchers also accept Python argument lists, for example `from transfont import infer` followed by `infer.main(["--help"])`. For advanced options use `python -m transfont.infer --help-all` or `python -m transfont.train rgba -- --help-all`.
+[Training presets](transfont/training/options.py) control both tasks. [Pipeline loading](transfont/inference/pipeline.py), [canvas layout](transfont/canvas.py), [prompts](transfont/prompts.py) and [weight paths](transfont/config.py) are shared across tasks.
+
+The three launchers also accept Python argument lists, for example `from scripts import infer` followed by `infer.main(["--help"])`. For advanced options use `python scripts/infer.py --help-all` or `python scripts/train.py rgba -- --help-all`.
 
 </details>
 

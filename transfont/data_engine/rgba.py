@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from ...cli import advanced_options
+from ..config import advanced_options
 
 from .image_ops import (
     alpha_bbox,

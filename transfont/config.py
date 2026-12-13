@@ -1,10 +1,11 @@
 """Paths and checks shared by the TransFont entry points."""
 
 import argparse
+import sys
 import configparser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 OUTPUTS = ROOT / "outputs"
 WEIGHT = ROOT / "weight"
@@ -75,3 +76,16 @@ def lora_path(parser, path, task, config_path=None, weight_name=LORA_NAME):
 def check_empty_output(parser, output):
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         parser.error(f"Output already contains files. Choose a new directory: {output}")
+
+
+def advanced_options(parser, argv=None):
+    parser.add_argument("--help-all", action="help", help="Show all options and exit.")
+    full_help = "--help-all" in (sys.argv[1:] if argv is None else argv)
+    group = parser.add_argument_group("Advanced options")
+
+    def add_option(*flags, **kwargs):
+        if not full_help:
+            kwargs["help"] = argparse.SUPPRESS
+        return group.add_argument(*flags, **kwargs)
+
+    return add_option

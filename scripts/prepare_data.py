@@ -1,10 +1,14 @@
 """Build the initial TransFont training dataset from references or paired masks."""
 
 import argparse
+import sys
 from pathlib import Path
 
-from transfont.cli import advanced_options
-from transfont.shared.paths import DATA, check_empty_output, size_arg
+# Allow direct execution from a source checkout.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from transfont.config import advanced_options, DATA, check_empty_output, size_arg
 
 
 def main(argv=None):
@@ -41,11 +45,11 @@ def main(argv=None):
     check_empty_output(parser, output)
     flags = ["--out", str(output), "--seed", str(args.seed)]
     if args.task == "bsg":
-        from transfont.data_engine.bsg.build_dataset import main as build
+        from transfont.data_engine.bsg import main as build
         build(flags + ["--core", str(args.clean_mask), "--target", str(args.styled_mask),
                        "--count", str(args.count), "--size", str(args.size)])
     else:
-        from transfont.data_engine.rgba.build_dataset import build_primitives
+        from transfont.data_engine.rgba import build_primitives
 
         for path in args.source:
             flags += ["--src", str(path)]

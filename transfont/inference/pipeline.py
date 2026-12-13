@@ -1,16 +1,18 @@
 """Shared image conditioning, LoRA loading and inference options."""
 
 import argparse
+import random
+from contextlib import nullcontext
 import re
 from pathlib import Path
 
 import torch
 from PIL import Image
 
-from ..cli import advanced_options
 from diffusers import Flux2KleinPipeline
-from .paths import DATA, LORA_NAME, lora_path, model_path
-from .reference_guide import make_ref_quad_view
+
+from ..config import advanced_options, DATA, LORA_NAME, lora_path, model_path
+from ..canvas import make_ref_quad_view
 
 
 def add_inference_arguments(parser, argv):
@@ -151,3 +153,26 @@ def parse_float_list(value: str | None) -> list[float]:
 
 def scale_tag(scale: float) -> str:
     return f"{scale:.3f}".replace("-", "m").replace(".", "p")
+
+
+def select_masks(args, base_dir):
+    mask_dir = resolve_path(args.mask_dir, base_dir)
+    mask_path = resolve_path(args.mask_path, base_dir)
+    mask_keys = [part.strip() for part in args.mask_keys.split(",") if part.strip()] if args.mask_keys else None
+    masks = list_masks(mask_dir, mask_path, mask_keys, args.limit)
+    source = {
+        "mask_dir": str(mask_dir) if mask_dir else None,
+        "mask_path": str(mask_path) if mask_path else None,
+    }
+    return masks, source, mask_keys
+
+
+def setup_pipeline(args):
+    device = choose_device(args.device)
+    dtype = choose_dtype(args.dtype, device)
+    base_seed = args.seed if args.seed >= 0 else random.SystemRandom().randint(0, 2**31 - 1)
+    print(f"[info] Device: {device}, dtype: {dtype}")
+    pipe = load_inference_pipeline(args, device, dtype)
+    use_autocast = device.type == "cuda" and dtype in (torch.float16, torch.bfloat16)
+    autocast_ctx = torch.autocast(device_type=device.type, dtype=dtype) if use_autocast else nullcontext()
+    return pipe, device, base_seed, autocast_ctx

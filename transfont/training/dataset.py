@@ -7,8 +7,8 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
-from ..bsg.prompts import FLAME_EDIT_PROMPT
-from .joint_canvas import pack_joint_canvas
+from ..prompts import FLAME_EDIT_PROMPT
+from ..canvas import pack_joint_canvas
 import cv2
 from PIL import Image
 

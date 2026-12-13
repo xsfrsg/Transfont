@@ -3,8 +3,62 @@
 import argparse
 from pathlib import Path
 
-from ..cli import advanced_options
-from .paths import model_path
+from ..config import advanced_options, model_path
+from ..prompts import DEFAULT_PROMPT, FLAME_EDIT_PROMPT
+
+
+LORA_DEFAULTS = {
+    "resolution": 1024,
+    "learning_rate": 1e-4,
+    "rank": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "mixed_precision": "bf16",
+    "gradient_checkpointing": True,
+    "allow_tf32": True,
+    "lr_scheduler": "constant",
+    "lr_warmup_steps": 0,
+    "seed": 42,
+    "checkpointing_steps": 200,
+    "checkpoints_total_limit": 3,
+}
+
+
+RGBA_DEFAULTS = {
+    "joint_rgb_alpha_canvas": True,
+    "ref_quad_view": True,
+    "rgb_gaussian_padding": True,
+    "alpha_edge_blur": True,
+    "condition_mask_close": 11,
+    "condition_mask_dilate": 17,
+    "condition_mask_feather": 1.2,
+    "train_batch_size": 1,
+    "gradient_accumulation_steps": 4,
+    "max_train_steps": 4000,
+    "validation_epochs": 100,
+    "instance_prompt": DEFAULT_PROMPT,
+    "output_dir": "outputs/rgba_train",
+}
+
+
+BSG_DEFAULTS = {
+    "joint_rgb_alpha_canvas": False,
+    "ref_quad_view": False,
+    "rgb_gaussian_padding": False,
+    "alpha_edge_blur": False,
+    "condition_mask_close": 1,
+    "condition_mask_dilate": 1,
+    "condition_mask_feather": 0,
+    "compose_within_sample_group": True,
+    "use_sample_captions": True,
+    "empty_noedit_sample_prompt": True,
+    "train_batch_size": 4,
+    "gradient_accumulation_steps": 1,
+    "max_train_steps": 1000,
+    "validation_epochs": 200,
+    "instance_prompt": FLAME_EDIT_PROMPT,
+    "output_dir": "outputs/bsg_train",
+}
 
 
 def parse_args(input_args=None, *, description=None, defaults=None):
