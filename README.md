@@ -16,8 +16,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/AAAI-2027-963449?style=flat" alt="AAAI 2027">
   <a href="https://transfont.github.io/"><img src="https://img.shields.io/badge/Project-Page-2563eb?style=flat&logo=github&logoColor=white" alt="Project Page"></a>
-  <a href="#weights"><img src="https://img.shields.io/badge/LoRA-Checkpoints-ffd21e?style=flat" alt="LoRA checkpoints"></a>
-  <!-- Add the arXiv link when available. -->
+  <a href="https://huggingface.co/Xsfrsg/Transfont"><img src="https://img.shields.io/badge/LoRAs-Hugging%20Face-ffd21e?style=flat&logo=huggingface" alt="LoRA checkpoints"></a>
 </p>
 
 <p align="center">
@@ -34,193 +33,83 @@
   or browse the <a href="examples/README.md"><strong>material gallery</strong></a>.
 </p>
 
-## ✨ Highlights
+## Quick start
 
-- **Single-exemplar training** builds pseudo-glyphs from one RGBA material image.
-- **Transparent output** pairs color and opacity on a single canvas. The resulting PNG can be composited over new backgrounds.
-- **Boundary Stylization Guidance (BSG)** adjusts the glyph mask before generation, giving flame tips and other material details room to extend beyond the strokes.
-
-<details>
-<summary><strong>View the TransFont framework</strong></summary>
-
-![TransFont data preparation, boundary stylization, and joint RGB–alpha generation](assets/framework.png)
-
-</details>
-
-## 📋 Release status
-
-- [x] Data preparation and LoRA training for RGBA and BSG
-- [x] Inference scripts and [Flame example](examples/README.md)
-- [ ] Public download links for the TransFont LoRAs
-
-<a id="weights"></a>
-
-## 🧠 Checkpoints
-
-| Model | Source | Default location |
-| --- | --- | --- |
-| FLUX.2 Klein Base 4B | [Hugging Face](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B) · [ModelScope](https://modelscope.cn/models/black-forest-labs/FLUX.2-klein-base-4B) | `weight/FLUX.2-klein-base-4B/` |
-| RGBA LoRA | [Train a material LoRA](#material-lora) | `weight/rgba_lora.safetensors` |
-| BSG LoRA | [Train a BSG LoRA](#bsg-lora) | `weight/bsg_lora.safetensors` |
-
-For the Flame example, use the Flame RGBA LoRA. Add the Flame BSG LoRA for boundary control. Set custom paths in [weights.ini](weights.ini) or pass `--model`, `--lora`, and `--bsg-lora` on the command line.
-
-<details>
-<summary><strong>Packaged adapters and weight paths</strong></summary>
-
-| Stage | Material IDs |
-| --- | --- |
-| RGBA (11) | `acid_glass`, `bubble01`, `bubble02`, `flame`, `glass`, `ice`, `plastic`, `ribbon02`, `ribbon03`, `tape`, `water` |
-| BSG (3) | `flame`, `smoke`, `water` |
-
-Each adapter directory, such as `rgba/flame/` or `bsg/flame/`, contains `pytorch_lora_weights.safetensors`. You can point to the file or its directory. Relative paths in the INI resolve from the INI file's directory. With empty LoRA settings, inference checks the default weight locations first, then the training outputs.
-
-</details>
-
-## ⚙️ Installation
+Clone the repository and install [PyTorch and TorchVision](https://pytorch.org/get-started/locally/) for your CUDA version. Run the commands below from the repository root.
 
 ```bash
 git clone https://github.com/xsfrsg/Transfont.git
 cd Transfont
-conda create -n transfont python=3.11 -y
-conda activate transfont
-```
-
-Install [PyTorch and TorchVision](https://pytorch.org/get-started/locally/) for your CUDA version, then install the remaining dependencies and download the base model.
-
-```bash
 python -m pip install -r requirements.txt
 hf download black-forest-labs/FLUX.2-klein-base-4B --local-dir weight/FLUX.2-klein-base-4B
+hf download Xsfrsg/Transfont rgba/flame/pytorch_lora_weights.safetensors bsg/flame/pytorch_lora_weights.safetensors --local-dir weight
 ```
-
-## 🚀 Inference
-
-| Material reference | Target glyph | Example output |
-| :---: | :---: | :---: |
-| <img src="style/Flame/flame_000001.png" width="180" alt="Flame reference"> | <img src="examples/masks/000001.png" width="180" alt="Clean glyph mask"> | <img src="examples/results/flame.png" width="180" alt="Transparent Flame glyph"> |
-
-Keep material references in [style/](style/), one folder per material. The [Flame folder](style/Flame/) contains the transparent exemplar and its BSG boundary mask. Target glyphs go in [examples/masks/](examples/masks/).
 
 ### Generate a transparent glyph
 
-With the Flame RGBA LoRA in place, run the following command from the repository root.
+| Reference | Glyph mask | Example output |
+| :---: | :---: | :---: |
+| <img src="style/Flame/flame_000001.png" width="150" alt="Flame"> | <img src="examples/masks/000001.png" width="150" alt="Glyph mask"> | <img src="examples/results/flame.png" width="150" alt="Flame glyph"> |
 
 ```bash
-python -m scripts.infer rgba \
-  --reference style/Flame/flame_000001.png \
-  --mask examples/masks/000001.png \
-  --output outputs/flame
+python -m transfont.infer rgba --lora weight/rgba/flame \
+  --reference style/Flame/flame_000001.png --mask examples/masks/000001.png \
+  --steps 8 --output outputs/flame
 ```
 
-Find the transparent PNG in `outputs/flame/rgba_png/` and the individual channels in `rgb_png/` and `alpha_png/`. Replace `--mask` with `--mask-dir` to process a folder. For the direct Diffusers call, see [minimal_inference.py](transfont/rgba/minimal_inference.py).
+Read the transparent PNG from `outputs/flame/rgba_png/`. Use `--mask-dir` to process a folder of glyphs.
 
-### Control the glyph boundary
-
-<p align="center">
-  <img src="assets/bsg.jpg" width="90%" alt="Two glyph masks at four boundary stylization strengths">
-</p>
-
-The `full` command stylizes the target mask with BSG, then passes that mask to RGBA generation. The included grayscale Flame mask supplies the boundary reference. The following example uses eight denoising steps per stage.
+### Stylize the boundary first
 
 ```bash
-python -m scripts.infer full \
-  --reference style/Flame/flame_000001.png \
-  --bsg-reference style/Flame/flame_000001_mask.png \
-  --mask examples/masks/000001.png \
-  --bsg-strength 0.65 --resolution 1024 --steps 8 \
-  --output outputs/flame_bsg
+python -m transfont.infer full --lora weight/rgba/flame --bsg-lora weight/bsg/flame \
+  --reference style/Flame/flame_000001.png --bsg-reference style/Flame/flame_000001_mask.png \
+  --mask examples/masks/000001.png --bsg-strength 0.65 --steps 8 --output outputs/flame_bsg
 ```
 
-| Inference mode | Required LoRAs | Output relative to `--output` |
-| --- | --- | --- |
-| `rgba` | RGBA | `rgba_png/` |
-| `bsg` | BSG | `composite_cfg/` |
-| `full` | BSG + RGBA | `bsg/composite_cfg/` and `rgba_stage/rgba_png/` |
+The full pipeline saves stylized masks in `bsg/composite_cfg/` and transparent glyphs in `rgba_stage/rgba_png/` under the output directory. Use `bsg` for masks alone. The effect of `--bsg-strength` varies with the material and glyph.
 
-Below 1, BSG interpolates between the no-edit and edit prompt embeddings. At 1, it uses the edit prompt alone. Above 1, it uses classifier-free guidance in the Klein Base pipeline. Strength varies with the material and glyph. To preserve the original mask exactly, use `rgba`.
+## Models and references
 
-Choose a [BSG prompt preset](transfont/bsg/prompts.py) with `--bsg-material flame` (default), `water` or `smoke` in BSG training and in `bsg` or `full` inference. Set the matching adapter separately with `--bsg-lora`. In `full` mode, also supply the matching RGBA reference and adapter. The packaged Smoke adapter supports the BSG stage only.
+| Model | Downloads |
+| --- | --- |
+| FLUX.2 Klein Base 4B | [Hugging Face](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B) · [ModelScope](https://modelscope.cn/models/black-forest-labs/FLUX.2-klein-base-4B) |
+| [RGBA LoRAs](https://huggingface.co/Xsfrsg/Transfont/tree/main/rgba) | 11 adapters for transparent glyph generation |
+| [BSG LoRAs](https://huggingface.co/Xsfrsg/Transfont/tree/main/bsg) | [Flame](https://huggingface.co/Xsfrsg/Transfont/tree/main/bsg/flame) · [Water](https://huggingface.co/Xsfrsg/Transfont/tree/main/bsg/water) · [Smoke](https://huggingface.co/Xsfrsg/Transfont/tree/main/bsg/smoke) |
 
-## 🛠️ Training
-
-### Material LoRA
-
-The [data engine](transfont/data_engine/rgba/build_dataset.py) creates stroke fragments from an RGBA reference. The training dataset combines these fragments into pseudo-glyphs.
-
-```bash
-python -m scripts.prepare_data rgba --source style/Flame/flame_000001.png --count 128
-python -m scripts.train rgba
-```
-
-The default dataset is `data/rgba/`. Training saves the adapter to `outputs/rgba_train/pytorch_lora_weights.safetensors`.
+Browse [reference images and matching LoRAs](style/). Set `--bsg-material` to `flame` (default), `water`, or `smoke` to select the prompt. Supply the adapter separately with `--bsg-lora`. For persistent paths, edit [weights.ini](weights.ini).
 
 <details>
-<summary><strong>Train on transparent tape layers</strong></summary>
+<summary><strong>Training and data preparation</strong></summary>
 
-The tape strategy rotates and alpha-composites two to four layers per sample without warping them.
-
-```bash
-python -m scripts.prepare_data rgba --strategy tape --source path/to/tape --output data/tape
-python -m scripts.train rgba --dataset data/tape --output outputs/tape_train
-```
-
-</details>
-
-### BSG LoRA
-
-Provide two aligned masks of the same shape. One shows the clean outline and the other shows the desired material boundary. The builder transforms both masks together to create the edit and no-edit training groups.
+Build material patches from one RGBA image. Training combines the patches into pseudo-glyphs. For tape, use `--strategy tape --source style/Tape` in place of the Flame source.
 
 ```bash
-python -m scripts.prepare_data bsg \
-  --clean-mask path/to/clean.png --styled-mask path/to/stylized.png --count 48
-python -m scripts.train bsg
+python -m transfont.prepare_data rgba --source style/Flame/flame_000001.png --count 128
+python -m transfont.train rgba --steps 4000
 ```
 
-The default dataset is `data/bsg/`. Training saves the adapter to `outputs/bsg_train/pytorch_lora_weights.safetensors`.
+For BSG, supply aligned clean and stylized masks of the same shape.
 
-<details>
-<summary><strong>How the code fits together</strong></summary>
-
-Run commands from the repository root. Each launcher also accepts a Python list of command-line arguments via `main(argv)`. The root-level scripts forward to the same launchers.
-
-| Starting point | BSG | RGBA |
-| --- | --- | --- |
-| [Prepare data](scripts/prepare_data.py) | [Transform aligned clean and styled masks together](transfont/data_engine/bsg/build_dataset.py) | [Generate material patches with Swirl or Tape](transfont/data_engine/rgba/build_dataset.py) |
-| [Train](scripts/train.py) | [Mask editing, 1,000 steps](transfont/bsg/train.py) | [Joint color and opacity, 4,000 steps](transfont/rgba/train.py) |
-| [Infer](scripts/infer.py) | [Generate a stylized mask](transfont/bsg/infer.py) | [Generate and split the RGB and alpha panels](transfont/rgba/infer.py) |
-
-**Training.** The [dataset](transfont/shared/dataset.py) samples patches and composes a new layout for each training item. BSG draws from one group at a time. Both groups use the clean mask as the condition. The no-edit target preserves the clean shape with an empty prompt, while the edit target follows the stylized contour. RGBA packs the color image and three copies of the opacity channel side by side on a [joint canvas](transfont/shared/joint_canvas.py).
-
-The [shared trainer](transfont/shared/trainer.py) freezes the text encoder, VAE and base Transformer weights and trains one LoRA per run. It adds noise to the target, appends the material and glyph tokens as clean conditions and computes flow matching loss on the target tokens. RGBA also supervises latent gradients in the alpha panel. See [LoRA defaults](transfont/shared/training_defaults.py) and [advanced options](transfont/shared/training_args.py).
-
-**Inference.** Both stages load the official Klein pipeline through [inference_utils.py](transfont/shared/inference_utils.py). The full pipeline feeds the BSG mask into RGBA as the glyph condition. RGBA combines it with a [four-view material guide](transfont/shared/reference_guide.py) containing black and green composites, straight RGB and alpha. At resolution 1024, the pipeline decodes a 2048 × 1024 canvas and returns a 1024 × 1024 transparent PNG.
-
-**Configuration.** [paths.py](transfont/shared/paths.py) resolves explicit weight arguments first, followed by [weights.ini](weights.ini) and repository defaults. Use a fresh output directory per run. The following Python example uses the configured Flame weights.
-
-```python
-from scripts import infer
-
-infer.main([
-    "full", "--mask", "examples/masks/000001.png",
-    "--reference", "style/Flame/flame_000001.png",
-    "--bsg-reference", "style/Flame/flame_000001_mask.png",
-    "--bsg-material", "flame", "--bsg-strength", "0.65",
-    "--steps", "8", "--output", "outputs/flame_python",
-])
+```bash
+python -m transfont.prepare_data bsg --clean-mask path/to/clean.png --styled-mask path/to/styled.png
+python -m transfont.train bsg --bsg-material flame --steps 1000
 ```
+
+Default datasets go to `data/rgba/` and `data/bsg/`. Trained adapters go to `outputs/rgba_train/` and `outputs/bsg_train/`. Use a fresh output directory for each run or resume training with `--resume latest`.
 
 </details>
 
 <details>
-<summary><strong>Advanced options</strong></summary>
+<summary><strong>Code and command-line options</strong></summary>
 
-Use `--steps` and `--resolution` to configure training, or `--resume latest` to continue from a checkpoint. Pass trainer options after `--`.
+| Entry point | Implementation |
+| --- | --- |
+| [Prepare data](transfont/prepare_data.py) | [Swirl and Tape](transfont/data_engine/rgba/build_dataset.py) · [Paired masks](transfont/data_engine/bsg/build_dataset.py) |
+| [Train](transfont/train.py) | [Dataset](transfont/shared/dataset.py) · [Shared LoRA trainer](transfont/shared/trainer.py) |
+| [Infer](transfont/infer.py) | [RGBA](transfont/rgba/infer.py) · [BSG](transfont/bsg/infer.py) · [Minimal Diffusers example](transfont/rgba/minimal_inference.py) |
 
-```bash
-python -m scripts.infer --help-all
-python -m scripts.prepare_data rgba --help-all
-python -m scripts.train rgba -- --help-all
-```
+The three launchers also accept Python argument lists, for example `from transfont import infer` followed by `infer.main(["--help"])`. For advanced options use `python -m transfont.infer --help-all` or `python -m transfont.train rgba -- --help-all`.
 
 </details>
 
@@ -230,12 +119,11 @@ TransFont builds on [FLUX.2 Klein](https://github.com/black-forest-labs/flux2), 
 
 If you use TransFont in your research, please cite the paper.
 
-
 ```bibtex
-@inproceedings{luo2027transfont,
+@inproceedings{transfont2027,
   title     = {TransFont: Learning Transparent Typography from a Single Example with Controllable Boundary Stylization},
   author    = {Luo, Wuyang and Qu, Yiwei and Yang, Su},
-  booktitle = {AAAI Conference on Artificial Intelligence},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
   year      = {2027}
 }
 ```

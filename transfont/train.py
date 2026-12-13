@@ -43,7 +43,7 @@ def main(argv=None):
     dataset = (args.dataset or DATA / args.task).resolve()
     output = (args.output or OUTPUTS / f"{args.task}_train").resolve()
     if not any((dataset / "ref").glob("*.png")):
-        parser.error(f"No reference PNG in {dataset / 'ref'}; run prepare_data.py first.")
+        parser.error(f"No reference PNG in {dataset / 'ref'}; run python -m transfont.prepare_data first.")
     groups = ("noedit", "edit") if args.task == "bsg" else (".",)
     for group in groups:
         if not any((dataset / group / "rgba").glob("*.png")):

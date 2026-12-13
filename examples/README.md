@@ -1,13 +1,6 @@
-# TransFont examples
+# Examples
 
-## Runnable Flame inputs
-
-- [RGBA material reference](references/flame.png)
-- [Glyph mask](masks/000001.png)
-- [RGBA example output](results/flame.png)
-- [Material prompt](prompts/flame.txt)
-
-See the [inference command](../README.md#inference) for the matching LoRA setup.
+[Material references](../style/) | [Glyph mask](masks/000001.png) | [Flame result](results/flame.png) | [Quick start](../README.md#quick-start)
 
 ## Material previews
 
