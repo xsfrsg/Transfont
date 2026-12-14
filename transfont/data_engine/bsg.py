@@ -1,6 +1,3 @@
-"""同步增强干净与风格化轮廓，输出 noedit/edit 配对数据。
-
-运行：python -m transfont.data_engine.bsg --core clean.png --target styled.png --out bsg_data"""
 
 import argparse
 import random
