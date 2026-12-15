@@ -15,6 +15,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/AAAI-2027-963449?style=flat" alt="AAAI 2027">
+  <a href="https://arxiv.org/abs/2612.21156"><img src="https://img.shields.io/badge/arXiv-2612.21156-b31b1b?style=flat" alt="arXiv 2612.21156"></a>
   <a href="https://transfont.github.io/"><img src="https://img.shields.io/badge/Project-Page-2563eb?style=flat&logo=github&logoColor=white" alt="Project Page"></a>
   <a href="https://huggingface.co/Xsfrsg/Transfont"><img src="https://img.shields.io/badge/LoRAs-Hugging%20Face-ffd21e?style=flat&logo=huggingface" alt="LoRA checkpoints"></a>
 </p>
